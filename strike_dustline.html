@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>STRIKE: Dustline — Tactical FPS</title>
+<style>
+:root{--lime:#c8f36a;--panel:rgba(9,14,17,.88);--muted:#9aa6a8}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d10;color:#eef2e9;font-family:Arial,Helvetica,sans-serif}
+#game{display:block;width:100vw;height:100vh;cursor:crosshair}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.52) 100%)}
+#hud{position:fixed;inset:0;pointer-events:none}
+.top{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center}
+.pill{background:var(--panel);border:1px solid #ffffff20;padding:9px 14px;min-width:82px;text-align:center;backdrop-filter:blur(8px);clip-path:polygon(0 0,100% 0,100% 78%,90% 100%,0 100%)}
+.pill b{display:block;font-size:17px;letter-spacing:1px}.pill small{font-size:9px;color:var(--muted);letter-spacing:1.8px}
+#round{color:var(--lime)}
+#status{position:absolute;top:18px;left:18px;background:var(--panel);padding:10px 13px;border-left:3px solid var(--lime);font-size:11px;letter-spacing:1.3px}
+#status span{color:var(--lime)}
+#bottom{position:absolute;bottom:18px;left:20px;display:flex;gap:9px;align-items:end}
+.stat{background:var(--panel);padding:10px 14px;border-bottom:2px solid #ffffff25;min-width:76px}
+.stat b{font-size:23px}.stat small{display:block;color:var(--muted);font-size:9px;letter-spacing:1.6px;margin-top:2px}
+#weapon{position:absolute;bottom:20px;right:22px;text-align:right;background:var(--panel);padding:11px 16px;border-right:3px solid var(--lime)}
+#weapon strong{font-size:18px;letter-spacing:1.5px}#ammo{font-size:26px;font-weight:bold;margin-top:4px}#ammo em{font-style:normal;color:var(--muted);font-size:16px}
+#hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);font-size:10px;letter-spacing:1px;color:#d5dbd1;background:#081014b8;padding:8px 12px;border-radius:3px;white-space:nowrap}
+#cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%)}
+#cross i{position:absolute;background:#e9f2dd;box-shadow:0 0 4px #000}.a{width:2px;height:7px;left:10px}.b{width:2px;height:7px;left:10px;bottom:0}.c{height:2px;width:7px;top:10px}.d{height:2px;width:7px;right:0;top:10px}
+#hitmarker{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:25px;color:white;opacity:0}
+#overlay{position:fixed;inset:0;background:linear-gradient(135deg,rgba(4,9,12,.94),rgba(11,20,22,.92));display:flex;align-items:center;justify-content:center;z-index:5}
+.card{width:min(540px,92vw);padding:34px;background:#0c1418;border:1px solid #ffffff22;box-shadow:0 25px 90px #0009;position:relative}
+.kicker{color:var(--lime);font-size:10px;letter-spacing:4px;font-weight:bold}
+h1{font-size:clamp(35px,8vw,58px);line-height:.92;margin:13px 0 8px;letter-spacing:-2px}
+h1 span{color:var(--lime)}.sub{color:#aeb9b8;line-height:1.55;font-size:13px;max-width:410px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:22px 0}
+.key{border:1px solid #ffffff20;padding:9px 11px;font-size:11px;color:#bdc7c2}.key b{color:white;display:inline-block;min-width:65px}
+button{border:0;background:var(--lime);color:#10160c;font-weight:900;letter-spacing:2px;padding:15px 22px;cursor:pointer;width:100%;font-size:13px}
+button:hover{filter:brightness(1.08)}#overlay.hidden{display:none}
+#message{position:absolute;left:50%;top:28%;transform:translateX(-50%);font-size:22px;font-weight:900;letter-spacing:3px;text-shadow:0 3px 15px #000;opacity:0;transition:opacity .2s;white-space:nowrap}
+#toast{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:#0b1318df;padding:9px 15px;font-size:11px;letter-spacing:1px;opacity:0}
+#damage{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse,transparent 42%,rgba(190,30,24,.65));opacity:0;transition:opacity .12s}
+#mobile{display:none;position:fixed;inset:0;pointer-events:none}
+@media(max-width:700px){#mobile{display:block}#hint{display:none}.top{top:8px}.pill{min-width:62px;padding:7px}.pill b{font-size:14px}#status{top:8px;left:8px}#bottom{bottom:8px;left:8px}.stat{min-width:57px;padding:7px}#weapon{bottom:8px;right:8px;padding:8px}#weapon strong{font-size:13px}#ammo{font-size:20px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas><div id="vignette"></div><div id="damage"></div>
+<div id="hud">
+ <div id="status">MISSION <span>01 / DUSTLINE</span><br><small>ELIMINATE HOSTILES</small></div>
+ <div class="top"><div class="pill"><small>ROUND</small><b id="round">01</b></div><div class="pill"><small>TIME</small><b id="timer">02:00</b></div><div class="pill"><small>HOSTILES</small><b id="enemies">5</b></div></div>
+ <div id="cross"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div><div id="hitmarker">×</div>
+ <div id="message"></div><div id="toast"></div>
+ <div id="bottom"><div class="stat"><b id="health">100</b><small>HEALTH</small></div><div class="stat"><b id="armor">50</b><small>ARMOR</small></div><div class="stat"><b id="kills">0</b><small>KILLS</small></div></div>
+ <div id="weapon"><strong>RIFLE / M4</strong><div id="ammo">30 <em>/ 90</em></div></div>
+ <div id="hint">WASD MOVE&nbsp;&nbsp; • &nbsp;&nbsp; MOUSE AIM&nbsp;&nbsp; • &nbsp;&nbsp; CLICK FIRE&nbsp;&nbsp; • &nbsp;&nbsp; R RELOAD&nbsp;&nbsp; • &nbsp;&nbsp; SHIFT RUN</div>
+</div>
+<div id="overlay"><div class="card">
+ <div class="kicker">TACTICAL SIMULATION // 01</div><h1>STRIKE:<br><span>DUSTLINE</span></h1>
+ <p class="sub">Одиночная операция на заброшенном промышленном объекте. Зачисти сектор, следи за боезапасом и не стой на открытом месте. Это оригинальная мини-игра в духе классических тактических FPS.</p>
+ <div class="grid"><div class="key"><b>W A S D</b> движение</div><div class="key"><b>МЫШЬ</b> обзор</div><div class="key"><b>ЛКМ</b> огонь</div><div class="key"><b>R</b> перезарядка</div><div class="key"><b>SHIFT</b> бег</div><div class="key"><b>ESC</b> пауза</div></div>
+ <button id="start">НАЧАТЬ ОПЕРАЦИЮ</button>
+ <p style="font-size:10px;color:#718080;margin:14px 0 0">Лучше играть на компьютере в полноэкранном режиме.</p>
+ </div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let W=innerWidth,H=innerHeight, zbuf=[],running=false,paused=false,locked=false;
+function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight;zbuf=new Array(W)}
+addEventListener('resize',resize);resize();
+const map=[
+"################",
+"#..............#",
+"#..##.....##...#",
+"#..##..........#",
+"#......#.......#",
+"#......#..###..#",
+"#...........#..#",
+"#.####......#..#",
+"#......##......#",
+"#......##..##..#",
+"#..............#",
+"#..###.........#",
+"#..#...........#",
+"#..............#",
+"#..............#",
+"################"
+];
+const MW=map[0].length,MH=map.length;
+const wall=(x,y)=>{let a=Math.floor(x),b=Math.floor(y);return a<0||b<0||a>=MW||b>=MH||map[b][a]==='#'};
+const player={x:2.5,y:2.5,a:.18,hp:100,armor:50,ammo:30,reserve:90,kills:0,reloading:false,shot:0,bob:0};
+let enemies=[],particles=[],round=1,time=120,keys={},last=0,fireHeld=false,toastT=0,shotT=0,roundWait=0;
+const rand=(a,b)=>a+Math.random()*(b-a);
+function spawnEnemies(n){enemies=[];for(let i=0;i<n;i++){let x,y,tries=0;do{x=rand(3,13);y=rand(2,13);tries++}while((wall(x,y)||Math.hypot(x-player.x,y-player.y)<5)&&tries<300);enemies.push({x,y,a:rand(-Math.PI,Math.PI),hp:100,alive:true,alert:0,cool:rand(.5,1.8),speed:rand(.55,.82),phase:rand(0,6),hit:0})}}
+spawnEnemies(5);
+function norm(a){while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;return a}
+function cast(ang){let sn=Math.sin(ang),cs=Math.cos(ang);let mapX=Math.floor(player.x),mapY=Math.floor(player.y),deltaX=Math.abs(1/(cs||.00001)),deltaY=Math.abs(1/(sn||.00001)),stepX,stepY,sideX,sideY,side=0;
+if(cs<0){stepX=-1;sideX=(player.x-mapX)*deltaX}else{stepX=1;sideX=(mapX+1-player.x)*deltaX}
+if(sn<0){stepY=-1;sideY=(player.y-mapY)*deltaY}else{stepY=1;sideY=(mapY+1-player.y)*deltaY}
+let hit=0,dist=0;for(let i=0;i<60;i++){if(sideX<sideY){sideX+=deltaX;mapX+=stepX;side=0}else{sideY+=deltaY;mapY+=stepY;side=1}if(mapX<0||mapY<0||mapX>=MW||mapY>=MH){hit=1;break}if(map[mapY][mapX]==='#'){hit=1;break}}
+dist=side===0?(mapX-player.x+(1-stepX)/2)/(cs||.00001):(mapY-player.y+(1-stepY)/2)/(sn||.00001);
+return {dist:Math.max(.001,Math.abs(dist)),side,mapX,mapY,hit};}
+function clearLine(x1,y1,x2,y2){let d=Math.hypot(x2-x1,y2-y1),n=Math.ceil(d*8);for(let i=1;i<n;i++){let t=i/n;if(wall(x1+(x2-x1)*t,y1+(y2-y1)*t))return false}return true}
+function drawWorld(){
+let sky=ctx.createLinearGradient(0,0,0,H/2);sky.addColorStop(0,'#26343a');sky.addColorStop(1,'#788078');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H/2);
+let floor=ctx.createLinearGradient(0,H/2,0,H);floor.addColorStop(0,'#454942');floor.addColorStop(1,'#171e1e');ctx.fillStyle=floor;ctx.fillRect(0,H/2,W,H/2);
+let fov=Math.PI/2.9;
+for(let x=0;x<W;x+=2){let ang=player.a+(x/W-.5)*fov,r=cast(ang),d=r.dist*Math.cos(ang-player.a),line=Math.min(H*2,H/(d||.01)),top=H/2-line/2;
+let tex=((r.side===0?player.y:player.x)*7)%1;if(tex<0)tex++;
+let shade=Math.max(.18,1-d/12)*(r.side===1?.76:1),base=(r.mapY%4===0||r.mapX%5===0)?112:91;
+let stripe=(Math.floor(tex*10)%5===0)?-16:0;
+ctx.fillStyle=`rgb(${Math.max(0,(base+stripe)*shade)},${Math.max(0,(base+stripe+8)*shade)},${Math.max(0,(base+stripe+5)*shade)})`;ctx.fillRect(x,top,2,line);
+ctx.fillStyle=`rgba(8,12,12,${Math.min(.55,d/18)})`;ctx.fillRect(x,top,2,line);
+zbuf[x]=d;
+}
+drawProps();
+drawEnemies();
+drawWeapon();
+}
+function drawProps(){
+const props=[{x:6.5,y:2.5,w:.8,h:.8,c:'#625d4e'},{x:11.5,y:5.5,w:1.1,h:.7,c:'#5b604e'},{x:4.5,y:9.5,w:.8,h:.8,c:'#4c5550'},{x:12.5,y:11.5,w:.9,h:.8,c:'#5d5749'},{x:8.5,y:13.5,w:1.1,h:.6,c:'#55584d'}];
+for(const p of props){let dx=p.x-player.x,dy=p.y-player.y,d=Math.hypot(dx,dy),a=norm(Math.atan2(dy,dx)-player.a);if(Math.abs(a)>Math.PI/3||d<.5)continue;let sx=(.5+a/(Math.PI/2.9))*W,scale=H/d*.55,w=scale*p.w,h=scale*p.h,xx=sx-w/2,yy=H/2+h*.05;
+if(zbuf[Math.max(0,Math.min(W-1,Math.floor(sx)))]<d)continue;ctx.fillStyle=p.c;ctx.fillRect(xx,yy-h,w,h);ctx.fillStyle='#ffffff12';ctx.fillRect(xx,yy-h,w,4);ctx.fillStyle='#171d1a';ctx.fillRect(xx,yy-3,w,3);
+}}
+function drawEnemies(){
+let list=enemies.filter(e=>e.alive).map(e=>({...e,d:Math.hypot(e.x-player.x,e.y-player.y)})).sort((a,b)=>b.d-a.d);
+for(const e of list){let a=norm(Math.atan2(e.y-player.y,e.x-player.x)-player.a);if(Math.abs(a)>Math.PI/2.9||e.d<.25)continue;let sx=(.5+a/(Math.PI/2.9))*W,idx=Math.max(0,Math.min(W-1,Math.floor(sx)));if(zbuf[idx]<e.d-.25)continue;
+let size=H/e.d*.72,top=H/2-size*.53,shade=Math.max(.35,1-e.d/18);
+ctx.save();ctx.translate(sx,top);ctx.globalAlpha=shade;
+let hit=e.hit>0;ctx.fillStyle=hit?'#e7d7bf':'#343f3e';ctx.fillRect(-size*.18,size*.22,size*.36,size*.46);
+ctx.fillStyle='#9a795c';ctx.beginPath();ctx.arc(0,size*.14,size*.14,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#242e30';ctx.fillRect(-size*.16,size*.04,size*.32,size*.08);
+ctx.fillStyle='#202827';ctx.fillRect(-size*.22,size*.66,size*.16,size*.3);ctx.fillRect(size*.06,size*.66,size*.16,size*.3);
+ctx.fillStyle='#1a2223';ctx.fillRect(size*.1,size*.36,size*.32,size*.07);
+ctx.fillStyle='#d3d5b7';ctx.fillRect(-size*.12,size*.12,size*.05,size*.025);ctx.fillRect(size*.07,size*.12,size*.05,size*.025);
+ctx.restore();
+if(e.hp<100){ctx.fillStyle='#151b1c';ctx.fillRect(sx-size*.22,top-9,size*.44,4);ctx.fillStyle='#c8f36a';ctx.fillRect(sx-size*.22,top-9,size*.44*e.hp/100,4)}
+}}
+function drawWeapon(){
+let moving=(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)?1:0;player.bob+=.12*moving;
+let sway=Math.sin(player.bob)*5,baseX=W*.66+sway,baseY=H+15+Math.abs(Math.cos(player.bob))*4+(player.shot>0?player.shot*16:0);
+ctx.save();ctx.translate(baseX,baseY);
+ctx.fillStyle='#222a2a';ctx.beginPath();ctx.moveTo(-20,-H*.19);ctx.lineTo(105,-H*.22);ctx.lineTo(160,0);ctx.lineTo(-60,0);ctx.fill();
+ctx.fillStyle='#a27654';ctx.fillRect(4,-H*.19,60,H*.18);
+ctx.fillStyle='#303a39';ctx.fillRect(20,-H*.29,150,H*.12);
+ctx.fillStyle='#161d1e';ctx.fillRect(80,-H*.31,100,H*.045);
+ctx.fillStyle='#5c665d';ctx.fillRect(45,-H*.31,30,H*.035);
+ctx.fillStyle='#101718';ctx.fillRect(0,-H*.18,35,H*.14);
+ctx.restore();
+}
+function render(){if(!running)return;drawWorld();requestAnimationFrame(render)}
+function update(dt){
+if(!running||paused)return;
+time-=dt;if(time<=0){time=0;endRound(false)}
+$('timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;
+let speed=(keys.ShiftLeft||keys.ShiftRight)?3.5:2.35,dx=0,dy=0;
+if(keys.KeyW){dx+=Math.cos(player.a)*speed*dt;dy+=Math.sin(player.a)*speed*dt}
+if(keys.KeyS){dx-=Math.cos(player.a)*speed*dt;dy-=Math.sin(player.a)*speed*dt}
+if(keys.KeyA){dx+=Math.cos(player.a-Math.PI/2)*speed*dt;dy+=Math.sin(player.a-Math.PI/2)*speed*dt}
+if(keys.KeyD){dx+=Math.cos(player.a+Math.PI/2)*speed*dt;dy+=Math.sin(player.a+Math.PI/2)*speed*dt}
+let nx=player.x+dx,ny=player.y+dy;if(!wall(nx,player.y))player.x=nx;if(!wall(player.x,ny))player.y=ny;
+player.shot=Math.max(0,player.shot-dt*4);
+for(const e of enemies){if(!e.alive)continue;e.hit=Math.max(0,e.hit-dt);e.cool-=dt;
+let d=Math.hypot(player.x-e.x,player.y-e.y),ang=Math.atan2(player.y-e.y,player.x-e.x);
+if(d<9&&clearLine(e.x,e.y,player.x,player.y)){e.alert=2.5;e.a=ang+Math.PI}
+if(e.alert>0){e.alert-=dt;if(d>3.8){let vx=Math.cos(ang)*e.speed*dt,vy=Math.sin(ang)*e.speed*dt;if(!wall(e.x+vx,e.y))e.x+=vx;if(!wall(e.x,e.y+vy))e.y+=vy}
+else if(e.cool<=0&&d<8&&clearLine(e.x,e.y,player.x,player.y)){enemyFire(e);e.cool=rand(1.1,2.0)}}
+}
+if(fireHeld&&player.ammo>0&&!player.reloading&&shotT<=0){shoot();shotT=.115}
+shotT-=dt;
+if(player.ammo===0&&!player.reloading&&player.reserve>0)reload();
+if(enemies.every(e=>!e.alive)){roundWait+=dt;if(roundWait>3){round++;time=120;spawnEnemies(4+Math.min(round,5));roundWait=0;showMessage('SECTOR CLEAR — NEXT ROUND')}}
+updateHud();
+}
+function updateHud(){$('health').textContent=Math.max(0,Math.ceil(player.hp));$('armor').textContent=player.armor;$('kills').textContent=player.kills;$('ammo').innerHTML=`${player.ammo} <em>/ ${player.reserve}</em>`;$('enemies').textContent=enemies.filter(e=>e.alive).length;$('round').textContent=String(round).padStart(2,'0')}
+function audio(freq=110,dur=.07,type='sawtooth',vol=.04){try{let ac=audio.ac||(audio.ac=new(window.AudioContext||window.webkitAudioContext)()),o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;g.gain.value=vol;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}catch(e){}}
+function shoot(){player.ammo--;player.shot=.12;audio(75,.08,'square',.035);let best=null,bestAng=.09;
+for(const e of enemies){if(!e.alive)continue;let a=norm(Math.atan2(e.y-player.y,e.x-player.x)-player.a),d=Math.hypot(e.x-player.x,e.y-player.y);if(Math.abs(a)<bestAng&&d<cast(player.a+a).dist+0.35&&clearLine(player.x,player.y,e.x,e.y)){best=e;bestAng=Math.abs(a)}}
+if(best){best.hp-=34;best.hit=.13;showHit();audio(240,.04,'triangle',.025);if(best.hp<=0){best.alive=false;player.kills++;showToast('HOSTILE ELIMINATED')}}
+updateHud()}
+function showHit(){$('hitmarker').style.opacity=1;setTimeout(()=>$('hitmarker').style.opacity=0,90)}
+function enemyFire(e){let d=Math.hypot(player.x-e.x,player.y-e.y),chance=Math.max(.12,.48-d*.035);if(Math.random()<chance){let damage=rand(5,11);let absorbed=Math.min(player.armor,damage*.55);player.armor-=absorbed;player.hp-=damage-absorbed; $('damage').style.opacity=.75;setTimeout(()=>$('damage').style.opacity=0,120);audio(55,.08,'sawtooth',.025);if(player.hp<=0){player.hp=0;endRound(false)}}}
+function reload(){if(player.reloading||player.ammo===30||player.reserve<=0)return;player.reloading=true;showToast('RELOADING...');audio(420,.08,'triangle',.015);setTimeout(()=>{let n=Math.min(30-player.ammo,player.reserve);player.ammo+=n;player.reserve-=n;player.reloading=false;updateHud()},1250)}
+function showToast(t){$('toast').textContent=t;$('toast').style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').style.opacity=0,1100)}
+function showMessage(t){$('message').textContent=t;$('message').style.opacity=1;setTimeout(()=>$('message').style.opacity=0,1800)}
+function endRound(win){running=false;paused=false;document.exitPointerLock?.();$('overlay').classList.remove('hidden');$('overlay').querySelector('.kicker').textContent=win?'MISSION COMPLETE':'MISSION FAILED';$('overlay').querySelector('h1').innerHTML=win?'SECTOR<br><span>CLEARED</span>':'OPERATION<br><span>OVER</span>';$('overlay').querySelector('.sub').textContent=`Раунд ${round} • Устранено противников: ${player.kills}. ${win?'Отличная работа.':'Попробуй другую тактику и используй укрытия.'}`;$('start').textContent='ИГРАТЬ СНОВА'}
+function start(){player.x=2.5;player.y=2.5;player.a=.18;player.hp=100;player.armor=50;player.ammo=30;player.reserve=90;player.kills=0;player.reloading=false;round=1;time=120;roundWait=0;spawnEnemies(5);updateHud();$('overlay').classList.add('hidden');running=true;paused=false;canvas.requestPointerLock?.();last=performance.now();requestAnimationFrame(render);requestAnimationFrame(loop)}
+function loop(t){if(!running)return;let dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);requestAnimationFrame(loop)}
+$('start').onclick=()=>start();
+canvas.addEventListener('click',()=>{if(running&&!paused&&!locked)canvas.requestPointerLock?.()});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===canvas});
+document.addEventListener('mousemove',e=>{if(locked&&running&&!paused)player.a+=e.movementX*.0024});
+document.addEventListener('mousedown',e=>{if(e.button===0&&running&&!paused)fireHeld=true});
+document.addEventListener('mouseup',e=>{if(e.button===0)fireHeld=false});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR'&&running)reload();if(e.code==='Escape'&&running){paused=!paused;if(paused){document.exitPointerLock?.();showMessage('PAUSED')}else{canvas.requestPointerLock?.();last=performance.now()}}});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('contextmenu',e=>e.preventDefault());
+})();
+</script>
+</body></html>
